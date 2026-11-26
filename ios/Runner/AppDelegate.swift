@@ -4,34 +4,14 @@ import FirebaseCore
 import Flutter
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, MessagingDelegate {
+@objc class AppDelegate: FlutterAppDelegate, MessagingDelegate, FlutterImplicitEngineDelegate {
 
     override func application(
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
     ) -> Bool {
 
-        GeneratedPluginRegistrant.register(with: self)
         let result = super.application(application, didFinishLaunchingWithOptions: launchOptions)
-
-        // ---------------------------
-        // ENVIRONMENT CHANNEL
-        // ---------------------------
-        let controller = window?.rootViewController as? FlutterViewController
-        if let controller = controller {
-            let channel = FlutterMethodChannel(
-                name: "env_channel",
-                binaryMessenger: controller.binaryMessenger
-            )
-
-            channel.setMethodCallHandler { (call, result) in
-                if call.method == "isTestFlight" {
-                    result(self.isTestFlightBuild())
-                } else {
-                    result(FlutterMethodNotImplemented)
-                }
-            }
-        }
 
         // ---------------------------
         // PUSH NOTIFICATIONS SETUP
@@ -52,6 +32,27 @@ import Flutter
         Messaging.messaging().delegate = self
 
         return result
+    }
+
+    // ---------------------------
+    // IMPLICIT ENGINE & CHANNELS SETUP
+    // ---------------------------
+    func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+        GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+
+        let channel = FlutterMethodChannel(
+            name: "env_channel",
+            binaryMessenger: engineBridge.applicationRegistrar.messenger()
+        )
+
+        channel.setMethodCallHandler { [weak self] (call, result) in
+            guard let self = self else { return }
+            if call.method == "isTestFlight" {
+                result(self.isTestFlightBuild())
+            } else {
+                result(FlutterMethodNotImplemented)
+            }
+        }
     }
 
 

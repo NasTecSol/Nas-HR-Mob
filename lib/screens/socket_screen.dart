@@ -18,14 +18,28 @@ class SocketService {
 
   IO.Socket? _socket;
 
-  void initializeSocket(String tenantId, String languageCode) {
-    if (_socket != null && _socket!.connected){
-      print("⚡ Socket already connected, skipping re-init");
-      return;
+  Future<void> initializeSocket([String? tenantId, String? languageCode]) async {
+    if (_socket != null) {
+      if (_socket!.connected) {
+        print("⚡ Socket already connected, skipping re-init");
+        return;
+      } else {
+        _socket!.dispose();
+        _socket = null;
+      }
+    }
+
+    String? token = singletonClass.token;
+    if (token == null || token.isEmpty) {
+      final prefs = await SharedPreferences.getInstance();
+      token = prefs.getString('token');
+      if (token != null && token.isNotEmpty) {
+        singletonClass.token = token;
+      }
     }
 
     String? socketBaseUrl = singletonClass.baseURL;
-    if (socketBaseUrl!.endsWith('/api')) {
+    if (socketBaseUrl != null && socketBaseUrl.endsWith('/api')) {
       socketBaseUrl = socketBaseUrl.substring(0, socketBaseUrl.length - 3);
     }
 
@@ -37,7 +51,10 @@ class SocketService {
           .enableReconnection()
           .setReconnectionAttempts(999999)
           .setReconnectionDelay(3000)
-          .setQuery({'tenantId': tenantId})
+          .setAuth({
+            'token': token,
+            'accessToken': token,
+          })
           .build(),
     );
 
@@ -53,7 +70,7 @@ class SocketService {
     _socket!.on('broadcast-event', (data) async {
       final socketData = SocketModel.fromJson(data);
       singletonClass.socketDataList.add(socketData);
-      _handleBroadcastEvent(data, languageCode);
+      _handleBroadcastEvent(data, languageCode ?? 'en');
       log("📢 Broadcast-event received: $data");
       singletonClass.getClockingData();
       final prefs = await SharedPreferences.getInstance();
